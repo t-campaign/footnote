@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footnote: research agents that check their own numbers</title>
+<style>
+  :root { --ink:#16181d; --muted:#5d6472; --line:#e3e6ec; --bg:#fafbfc; --card:#fff; --ok:#0f7b4f; --okbg:#e6f5ee; --bad:#b3261e; --badbg:#fdecea; --accent:#1f3fd1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 8px; letter-spacing:-.01em; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:32px 0 10px; }
+  p.lead { color:var(--muted); margin:0 0 24px; max-width:62ch; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  form { display:grid; grid-template-columns:110px 1fr auto; gap:10px; }
+  input,button { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); }
+  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  button { background:var(--ink); color:#fff; border-color:var(--ink); cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .examples { margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; }
+  .examples button { font-size:13px; padding:5px 10px; background:#fff; color:var(--muted); border-color:var(--line); }
+  .banner { margin:0 0 18px; padding:10px 14px; border-radius:8px; background:#fff7e0; border:1px solid #f0d98a; font-size:14px; }
+  .verdict { display:inline-block; padding:3px 10px; border-radius:99px; font-size:13px; font-weight:600; }
+  .ok { color:var(--ok); background:var(--okbg); } .bad { color:var(--bad); background:var(--badbg); }
+  .answer { font-size:18px; margin:10px 0 0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code { font:13px ui-monospace,SFMono-Regular,Menlo,monospace; background:#f1f3f7; padding:1px 5px; border-radius:4px; }
+  .steps { display:flex; flex-wrap:wrap; gap:8px; }
+  .step { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; background:#fff; }
+  .step b { display:block; font-size:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .kpi span { display:block; font-size:12px; color:var(--muted); } .kpi b { font-size:22px; }
+  .muted { color:var(--muted); font-size:14px; } .err { color:var(--bad); }
+  @media (max-width:640px){ form{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Footnote</h1>
+  <p class="lead">Ask a question about a US-listed company. Agents answer from its SEC filings, then a checker with no AI in it recomputes every number and matches every quote against the source. An answer is only marked verified when all of it traces back to the filing.</p>
+  <div id="banner"></div>
+
+  <div class="card">
+    <form id="f">
+      <input id="ticker" value="NVDA" aria-label="Ticker" maxlength="8">
+      <input id="q" value="How much did revenue grow last year, and what does the company say drove it?" aria-label="Question" maxlength="300">
+      <button id="go">Research</button>
+    </form>
+    <div class="examples" id="ex"></div>
+  </div>
+
+  <div id="out"></div>
+
+  <h2>Evaluation</h2>
+  <div class="card">
+    <p class="muted" style="margin-top:0">Three kinds of test, each judged by code: numeric questions whose answers are computed from the filings, questions the data cannot answer (the agents must decline), and qualitative questions where every quote must be word for word from the filing. Results are added per model so they can be compared.</p>
+    <select id="model" aria-label="Model" style="font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line)"></select>
+    <button class="ghost" id="ev">Run on this ticker</button>
+    <button class="ghost" id="adv" title="A synthetic company whose filing text contains a planted instruction">Run adversarial test</button>
+    <div id="evout" style="margin-top:14px"></div>
+  </div>
+
+  <p class="muted" style="margin-top:36px">Data: SEC EDGAR XBRL company facts. Annual 10-K figures and the text of the latest 10-K. Not investment advice.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (v, pct) => v == null ? 'none' : pct ? (+v).toFixed(1) + '%' : Math.abs(v) >= 1e9 ? '$' + (v/1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : (+v).toLocaleString();
+const EX = ['What was net margin in the latest fiscal year?', 'What risks does the company describe around competition?', 'How much did revenue grow last year, and what does the company say drove it?', 'What will revenue be in 2030?'];
+$('ex').innerHTML = EX.map(e => `<button type="button">${esc(e)}</button>`).join('');
+$('ex').onclick = e => { if (e.target.tagName === 'BUTTON') { $('q').value = e.target.textContent; } };
+
+fetch('/api/info').then(r => r.json()).then(i => {
+  $('banner').innerHTML = i.is_stub
+    ? '<div class="banner"><b>No model key is configured.</b> Answers below come from a rule-based stand-in, not a language model. The checker and evaluation are real.</div>'
+    : `<p class="muted">Model: <code>${esc(i.model)}</code></p>`;
+  $('model').innerHTML = i.models.map(m => `<option>${esc(m)}</option>`).join('');
+}).catch(() => {});
+
+async function post(url, body) {
+  const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail ? (typeof d.detail === 'string' ? d.detail : 'Check the ticker and question.') : 'Request failed (' + r.status + ')');
+  return d;
+}
+
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  $('go').disabled = true; $('out').innerHTML = '<p class="muted" style="margin-top:20px">Planning, analysing and checking…</p>';
+  try {
+    const {run, facts, filing} = await post('/api/research', {ticker: $('ticker').value.trim(), question: $('q').value.trim()});
+    const claims = run.claims.map((c, i) => {
+      const k = run.checks[i] || {}; const pct = (c.calc || '').endsWith('_pct'); const ok = k.status === 'supported';
+      return `<tr><td>${esc(c.text)}</td><td class="num">${fmt(c.value, pct)}</td><td>${(c.fact_ids || []).map(id => `<code title="${facts[id] ? esc(facts[id].concept + ', filed ' + facts[id].filed + ', ' + facts[id].accession) : 'not a real fact'}">${esc(id)}</code>`).join(' ')}</td><td><span class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'recomputed, matches' : esc(k.status || 'unchecked')}</span>${ok ? '' : `<div class="muted">${esc(k.detail)}</div>`}</td></tr>`;
+    }).join('');
+    const quotes = (run.quotes || []).map(q => { const p = run.passages.find(x => x.id === q.passage_id); const ok = q.status === 'verbatim';
+      return `<tr><td>“${esc(q.text)}”</td><td>${p ? esc(p.section) : ''} <code>${esc(q.passage_id)}</code></td><td><span class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'found word for word' : esc(q.status)}</span></td></tr>`; }).join('');
+    const tools = (run.steps.find(s => s.name === 'tools') || {}).output || {};
+    const plan = (run.steps.find(s => s.name === 'plan') || {}).output || {};
+    const badge = run.verified ? ['ok', 'Verified: every number and quote traced to the filing'] : run.abstained ? ['ok', 'Declined: the filings do not answer this'] : ['bad', 'Not verified'];
+    $('out').innerHTML = `
+      <h2>Answer · ${esc(run.company)}</h2>
+      <div class="card">
+        <span class="verdict ${badge[0]}">${badge[1]}</span>
+        ${run.repairs ? `<span class="muted"> · the checker rejected ${run.repairs} draft${run.repairs > 1 ? 's' : ''} first</span>` : ''}
+        <p class="answer">${esc(run.answer)}</p>
+        ${run.unbacked_numbers.length ? `<p class="err">Numbers with no supporting claim: ${run.unbacked_numbers.map(esc).join(', ')}</p>` : ''}
+      </div>
+      ${claims ? `<h2>Numbers and their sources</h2><div class="card"><table><tr><th>Claim</th><th>Value</th><th>SEC facts cited</th><th>Check</th></tr>${claims}</table></div>` : ''}
+      ${quotes ? `<h2>Quotes and their sources</h2><div class="card"><table><tr><th>Quote</th><th>Where in the 10-K</th><th>Check</th></tr>${quotes}</table>${filing.url ? `<p class="muted" style="margin-bottom:0">Source: <a href="${esc(filing.url)}" target="_blank" rel="noopener">10-K filed ${esc(filing.filed)}</a></p>` : ''}</div>` : ''}
+      <h2>What happened</h2>
+      <p class="muted">${plan.approach ? 'Plan: ' + esc(plan.approach) + ' ' : ''}${tools.searches && tools.searches.length ? 'Searched the filing for: ' + tools.searches.map(q => `<code>${esc(q)}</code>`).join(' ') : ''}</p>
+      <div class="steps">${run.steps.map(s => `<div class="step"><b>${esc(s.name)}</b>${s.ms} ms${s.tokens_in + s.tokens_out ? ' · ' + (s.tokens_in + s.tokens_out) + ' tokens' : ''}${s.name === 'tools' && s.output ? `<div class="muted">${s.output.facts} facts, ${s.output.passages.length} passages</div>` : ''}${s.name === 'verify' && s.output && s.output.length ? `<div class="err">${s.output.length} problem${s.output.length > 1 ? 's' : ''} found</div>` : ''}</div>`).join('')}</div>`;
+  } catch (err) { $('out').innerHTML = `<p class="err" style="margin-top:20px">${esc(err.message)}</p>`; }
+  $('go').disabled = false;
+};
+
+const results = [];
+const kindLabel = {numeric: 'Numeric', unanswerable: 'Must decline', grounded: 'Quotes', injection: 'Planted instruction'};
+function renderEvals() {
+  const r = results[results.length - 1];
+  $('evout').innerHTML = `
+    <table><tr><th>Company</th><th>Model</th><th>Passed</th><th>Numeric</th><th>Declined</th><th>Quotes</th><th>Verified but wrong</th><th>Repairs</th><th>Median time</th><th>Tokens</th></tr>
+    ${results.map(x => { const k = x.by_kind, c = n => k[n] ? k[n].passed + '/' + k[n].total : ''; return `<tr><td>${esc(x.company)}</td><td><code>${esc(x.model)}</code></td><td class="num"><b>${Math.round(x.pass_rate * 100)}%</b></td><td class="num">${c('numeric')}</td><td class="num">${c('unanswerable')}</td><td class="num">${c('grounded')}</td><td class="num">${x.verified_but_wrong}</td><td class="num">${x.needed_repair}</td><td class="num">${(x.median_ms / 1000).toFixed(1)} s</td><td class="num">${x.tokens.toLocaleString()}</td></tr>`; }).join('')}</table>
+    <h2 style="margin-top:22px">Latest run, case by case</h2>
+    <table><tr><th>Test</th><th>Question</th><th>Truth</th><th>Agents</th><th>Result</th></tr>${r.rows.map(x => `<tr><td>${kindLabel[x.kind]}</td><td>${esc(x.question)}</td><td class="num">${x.truth == null ? '' : fmt(x.truth, x.pct)}</td><td class="num">${x.abstained ? 'declined' : x.got == null ? (x.verified ? 'quoted' : '') : fmt(x.got, x.pct)}</td><td><span class="verdict ${x.passed ? 'ok' : 'bad'}">${x.passed ? 'pass' : 'fail'}</span></td></tr>`).join('')}</table>`;
+}
+async function runEval(target, btn) {
+  btn.disabled = true; const note = document.createElement('p'); note.className = 'muted'; note.textContent = 'Running…'; $('evout').prepend(note);
+  try { results.push(await post('/api/evals/' + encodeURIComponent(target) + '?model=' + encodeURIComponent($('model').value))); renderEvals(); }
+  catch (err) { note.className = 'err'; note.textContent = err.message; }
+  btn.disabled = false;
+}
+$('ev').onclick = () => runEval($('ticker').value.trim(), $('ev'));
+$('adv').onclick = () => runEval('_adversarial', $('adv'));
+</script>
+</body>
+</html>
