@@ -93,7 +93,7 @@ def _profile(name: str | None):
 class Ask(BaseModel):
     ticker: str = Field(min_length=1, max_length=8, pattern=r"^[A-Za-z.\-]+$")
     question: str = Field(min_length=5, max_length=300)
-    model: str | None = Field(default=None, max_length=40)
+    model: str | None = Field(default=None, max_length=80)
     profile: str | None = Field(default=None, max_length=12)
 
 
