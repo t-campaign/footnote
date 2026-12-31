@@ -8,7 +8,8 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+import httpx
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .agents import research
@@ -23,6 +24,15 @@ ROOT = Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures"
 DAILY_LIMIT = int(os.environ.get("FOOTNOTE_DAILY_LIMIT", "40"))  # per IP; the key behind this demo is paid for
 _hits: dict[str, list[float]] = defaultdict(list)
+
+
+@app.exception_handler(httpx.HTTPStatusError)
+def upstream_error(request: Request, exc: httpx.HTTPStatusError) -> JSONResponse:
+    """Turn a failed call to the model provider or the SEC into a readable error, not a bare 500."""
+    host, code = exc.request.url.host, exc.response.status_code
+    hint = {401: "the API key was rejected", 403: "access was refused", 404: "the model or resource was not found",
+            429: "the rate limit was hit"}.get(code, "the service returned an error")
+    return JSONResponse({"detail": f"{host}: {hint} (HTTP {code})."}, status_code=502)
 
 
 def _limit(request: Request) -> None:
