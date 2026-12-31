@@ -68,7 +68,7 @@ def analyst_system(p: Profile) -> str:
         '"quotes": [{"text": "exact words copied from a passage", "passage_id": "p12"}]}\n'
         "Rules: every number you write must be a claim citing fact ids. calc: direct = one fact as is (raw USD); "
         "growth_pct = [later, earlier]; ratio_pct = [numerator, denominator]; difference = [a, b] meaning a-b. "
-        "Values are raw: USD in dollars, percentages as 12.3. " + ("In the answer text write money in billions or millions, like $85.4 billion. " if p.compact else "") + "Every qualitative statement must be backed by a quote "
+        "Values are raw: USD in dollars, percentages as 12.3. Every qualitative statement must be backed by a quote "
         "copied word for word (5+ words) from one passage" + ("; at most 3 quotes. " if p.compact else ". ")
         + "If the evidence cannot answer the question, say so plainly and return no claims and no quotes."
     )
