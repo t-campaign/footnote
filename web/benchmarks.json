@@ -7,33 +7,165 @@
   "final": "final",
   "reference": "claude-sonnet-5-6",
   "stages": [
-    {"id": "baseline", "label": "1. Baseline"},
-    {"id": "lean1", "label": "2. Leaner calls"},
-    {"id": "final", "label": "3. Checker fix"}
+    {
+      "id": "baseline",
+      "label": "1. Baseline"
+    },
+    {
+      "id": "lean1",
+      "label": "2. Leaner calls"
+    },
+    {
+      "id": "final",
+      "label": "3. Checker fix"
+    }
   ],
   "rows": [
-    {"stage": "baseline", "model": "claude-sonnet-5-6", "passed": 47, "in": 56994, "out": 21427, "cost": 0.328258, "rejected": 0},
-    {"stage": "baseline", "model": "claude-haiku-5-5", "passed": 47, "in": 64839, "out": 35493, "cost": 0.02423, "rejected": 9},
-    {"stage": "lean1", "model": "claude-sonnet-5-6", "passed": 47, "in": 47102, "out": 12672, "cost": 0.220924, "rejected": 0},
-    {"stage": "lean1", "model": "claude-haiku-5-5", "passed": 47, "in": 59932, "out": 18905, "cost": 0.015445, "rejected": 10},
-    {"stage": "final", "model": "claude-sonnet-5-6", "passed": 47, "in": 46342, "out": 12674, "cost": 0.219424, "rejected": 0, "vbw": 0, "kinds": ["30/30", "8/8", "8/8", "1/1"]},
-    {"stage": "final", "model": "claude-haiku-5-5", "passed": 47, "in": 53334, "out": 14590, "cost": 0.012629, "rejected": 0, "vbw": 0, "kinds": ["30/30", "8/8", "8/8", "1/1"]},
-    {"stage": "final", "model": "cascade", "passed": 47, "in": 56954, "out": 14809, "cost": 0.032779, "rejected": 0, "vbw": 0, "kinds": ["30/30", "8/8", "8/8", "1/1"]}
+    {
+      "stage": "baseline",
+      "model": "claude-sonnet-5-6",
+      "passed": 47,
+      "in": 56994,
+      "out": 21427,
+      "cost": 0.328258,
+      "rejected": 0
+    },
+    {
+      "stage": "baseline",
+      "model": "claude-haiku-5-5",
+      "passed": 47,
+      "in": 64839,
+      "out": 35493,
+      "cost": 0.02423,
+      "rejected": 9
+    },
+    {
+      "stage": "lean1",
+      "model": "claude-sonnet-5-6",
+      "passed": 47,
+      "in": 47102,
+      "out": 12672,
+      "cost": 0.220924,
+      "rejected": 0
+    },
+    {
+      "stage": "lean1",
+      "model": "claude-haiku-5-5",
+      "passed": 47,
+      "in": 59932,
+      "out": 18905,
+      "cost": 0.015445,
+      "rejected": 10
+    },
+    {
+      "stage": "final",
+      "model": "claude-sonnet-5-6",
+      "passed": 47,
+      "in": 46342,
+      "out": 12674,
+      "cost": 0.219424,
+      "rejected": 0,
+      "vbw": 0,
+      "kinds": [
+        "30/30",
+        "8/8",
+        "8/8",
+        "1/1"
+      ]
+    },
+    {
+      "stage": "final",
+      "model": "claude-haiku-5-5",
+      "passed": 47,
+      "in": 53334,
+      "out": 14590,
+      "cost": 0.012629,
+      "rejected": 0,
+      "vbw": 0,
+      "kinds": [
+        "30/30",
+        "8/8",
+        "8/8",
+        "1/1"
+      ]
+    },
+    {
+      "stage": "final",
+      "model": "cascade",
+      "passed": 47,
+      "in": 56954,
+      "out": 14809,
+      "cost": 0.032779,
+      "rejected": 0,
+      "vbw": 0,
+      "kinds": [
+        "30/30",
+        "8/8",
+        "8/8",
+        "1/1"
+      ]
+    }
   ],
   "steps": {
-    "before": {"Plan": [17044, 5310], "Analyse": [39950, 16117]},
-    "after": {"Plan": [16997, 2854], "Analyse": [29345, 9820]}
+    "before": {
+      "Plan": [
+        17044,
+        5310
+      ],
+      "Analyse": [
+        39950,
+        16117
+      ]
+    },
+    "after": {
+      "Plan": [
+        16997,
+        2854
+      ],
+      "Analyse": [
+        29345,
+        9820
+      ]
+    }
   },
   "changes": [
-    {"title": "Measure per step first", "text": "Every model call now records input and output tokens, the step it belongs to and its price. That showed output was the expensive part: these models reason before they answer, the reasoning is billed as output, and output costs five times as much as input."},
-    {"title": "Set reasoning effort per step", "text": "Planning is a routing decision, so it runs with reasoning off where the model allows it and at low effort otherwise. Analysis runs at low effort. A retry after a rejected draft keeps full effort, because that is the one place where thinking harder has been shown to be needed. Planning output fell 46% on the larger model."},
-    {"title": "Show the analyst less", "text": "The four best-scoring passages across all searches instead of the first eight found, and one short line per figure. Analysis input fell 27%."},
-    {"title": "Stop asking for text nobody reads", "text": "The reply format lost the fields the checker never used: a prose label on every claim and a sentence describing the plan. Labels shown on the page are now built by code from the calculation. With lower effort, analysis output fell 39%."},
-    {"title": "Fix the checker, not the prompt", "text": "The smaller model kept having drafts rejected for writing a ratio's inputs into the answer, as in 'net income of $72.88 billion on revenue of $130.50 billion'. Both figures were facts it had cited, so they were traceable. The checker now accepts a figure that matches a cited fact, and still rejects one that does not. Rejected drafts went from 10 to 0, with no extra tokens."}
+    {
+      "title": "Measure per step first",
+      "text": "Every model call now records input and output tokens, the step it belongs to and its price. That showed output was the expensive part: these models reason before they answer, the reasoning is billed as output, and output costs five times as much as input."
+    },
+    {
+      "title": "Set reasoning effort per step",
+      "text": "Planning is a routing decision, so it runs with reasoning off where the model allows it and at low effort otherwise. Analysis runs at low effort. A retry after a rejected draft keeps full effort, because that is the one place where thinking harder has been shown to be needed. Planning output fell 46% on the larger model."
+    },
+    {
+      "title": "Show the analyst less",
+      "text": "The four best-scoring passages across all searches instead of the first eight found, and one short line per figure. Analysis input fell 27%."
+    },
+    {
+      "title": "Stop asking for text nobody reads",
+      "text": "The reply format lost the fields the checker never used: a prose label on every claim and a sentence describing the plan. Labels shown on the page are now built by code from the calculation. With lower effort, analysis output fell 39%."
+    },
+    {
+      "title": "Fix the checker, not the prompt",
+      "text": "The smaller model kept having drafts rejected for writing a ratio's inputs into the answer, as in 'net income of $72.88 billion on revenue of $130.50 billion'. Both figures were facts it had cited, so they were traceable. The checker now accepts a figure that matches a cited fact, and still rejects one that does not. Rejected drafts went from 10 to 0, with no extra tokens."
+    }
   ],
   "tried": [
-    {"title": "A prompt rule against uncited figures", "text": "Before the checker changed, a sentence was added telling the model to give every figure its own claim. Rejected drafts went from 10 to 12 and one test failed. The model ignored it, so it was removed."},
-    {"title": "The cascade, in this run", "text": "Small model first, larger model only when the checker rejects the answer or the small model declines despite having passages to read. It escalated 4 times in 47 questions, each time on a question where declining was correct, so it cost 2.6 times the small model alone and gained nothing here. It stays as an option because it is insurance for harder questions than these, and its cost is now known."},
-    {"title": "Prompt caching", "text": "Not used. The part of each prompt that repeats between calls is a few hundred tokens, too short to be worth caching."}
+    {
+      "title": "A prompt rule against uncited figures",
+      "text": "Before the checker changed, a sentence was added telling the model to give every figure its own claim. Rejected drafts went from 10 to 12 and one test failed. The model ignored it, so it was removed."
+    },
+    {
+      "title": "Asking the model to round money in its prose",
+      "text": "Raw dollar amounts read badly, so the prompt asked for 'billions or millions'. The smaller model then rounded $2.87 billion to $2.9 billion, outside the checker's 1% tolerance, and passed 42 of 47. Reverted. The page now shortens the amounts in display code, and the model keeps writing exact figures."
+    },
+    {
+      "title": "The cascade, in this run",
+      "text": "Small model first, larger model only when the checker rejects the answer or the small model declines despite having passages to read. It escalated 4 times in 47 questions, each time on a question where declining was correct, so it cost 2.6 times the small model alone and gained nothing here. It stays as an option because it is insurance for harder questions than these, and its cost is now known."
+    },
+    {
+      "title": "Prompt caching",
+      "text": "Not used. The part of each prompt that repeats between calls is a few hundred tokens, too short to be worth caching."
+    }
   ]
 }

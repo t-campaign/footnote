@@ -234,8 +234,10 @@ function parseNum(tok) {
 }
 function annotate(answer, claims) {
   const used = new Set();
-  return esc(answer).replace(/\$?-?\d[\d,]*(?:\.\d+)?\s?(?:%|trillion|billion|million|thousand|[TBMK]\b)?/g, tok => {
+  return esc(answer).replace(/\$?-?\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:%|trillion|billion|million|thousand|[TBMK]\b)?/g, tok => {
     const p = parseNum(tok); if (!p) return tok;
+    // the model writes raw dollars so the checker can compare exactly; shorten them for reading here, in code
+    if (/^\$[\d,]+(\.\d+)?\s?$/.test(tok) && p.v >= 1e6) tok = fmt(p.v) + (/\s$/.test(tok) ? ' ' : '');
     const i = claims.findIndex((c, k) => !used.has(k) && typeof c.value === 'number' && ((c.calc || '').endsWith('_pct') === p.pct) && (p.pct ? Math.abs(c.value - p.v) <= 0.06 : Math.abs(c.value - p.v) <= Math.max(Math.abs(c.value) * 0.01, 0.5)));
     if (i < 0) return tok; used.add(i); return tok.trimEnd() + `<sup>${i + 1}</sup>` + (/\s$/.test(tok) ? ' ' : '');
   });
