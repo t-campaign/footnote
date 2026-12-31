@@ -70,6 +70,9 @@ def analyst_system(p: Profile) -> str:
         "growth_pct = [later, earlier]; ratio_pct = [numerator, denominator]; difference = [a, b] meaning a-b. "
         "Values are raw: USD in dollars, percentages as 12.3. Every qualitative statement must be backed by a quote "
         "copied word for word (5+ words) from one passage" + ("; at most 3 quotes. " if p.compact else ". ")
+        # Added after reading the checker's rejections: most first-draft failures were a ratio's inputs
+        # quoted in the answer with no claim of their own. One sentence is cheaper than a retry.
+        + ("A figure written in the answer with no claim of its own fails the check: give each one a direct claim or leave it out. " if p.compact else "")
         + "If the evidence cannot answer the question, say so plainly and return no claims and no quotes."
     )
 
