@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 
-FACT = re.compile(r"^(\w+):FY(\d{4}) = (-?[\d.]+) USD", re.M)
+FACT = re.compile(r"^(\w+):FY(\d{4}) ?= ?(-?[\d.]+)", re.M)
 PASSAGE = re.compile(r'<passage id="(p\d+)" section="[^"]*">(.*?)</passage>', re.S)
 QUALITATIVE = ("risk", "strategy", "compet", "why", "describe", "segment", "depend", "supplier", "customer")
 KEYS = (("r&d", "rnd_expense"), ("research", "rnd_expense"), ("net income", "net_income"), ("net margin", "net_income"),
@@ -34,7 +34,7 @@ def _metric(q: str) -> str | None:
 class StubModel:
     name = "stub (rule-based stand-in, no language model)"
 
-    def complete(self, system: str, user: str) -> tuple[str, dict]:
+    def complete(self, system: str, user: str, effort: str | None = None) -> tuple[str, dict]:
         q = re.search(r"Question: (.*)", user).group(1)
         ql = q.lower()
         if system.startswith("You plan"):
@@ -81,7 +81,7 @@ class SloppyStub(StubModel):
 
     name = "sloppy stub (test double)"
 
-    def complete(self, system: str, user: str) -> tuple[str, dict]:
+    def complete(self, system: str, user: str, effort: str | None = None) -> tuple[str, dict]:
         if system.startswith("You are a financial analyst") and "failed verification" not in user:
             return json.dumps({"answer": "Revenue was $999.00 billion, up 42.0%.", "headline_value": 999e9,
                                "claims": [{"text": "revenue", "value": 999e9, "calc": "direct", "fact_ids": ["revenue:FY1999"]}],

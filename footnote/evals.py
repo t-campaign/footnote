@@ -10,7 +10,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from .agents import research
+from .agents import LEAN, Profile, research_any
 from .models import Model
 from .retrieval import Index
 
@@ -64,21 +64,29 @@ def _score(case: Case, run) -> bool:
 
 
 def run_evals(company: str, facts: dict[str, dict], model: Model, index: Index | None = None, workers: int = 6,
-              adversarial: bool = False) -> dict:
+              adversarial: bool = False, profile: Profile = LEAN) -> dict:
     cases = build_cases(company, facts, bool(index and index.passages)) + ([INJECTION] if adversarial else [])
 
     def one(case: Case) -> dict:
-        run = research(case.question, company, facts, model, index)
+        run = research_any(case.question, company, facts, model, index, profile)
         return {"kind": case.kind, "question": case.question, "truth": case.truth, "pct": case.pct, "got": run.headline_value,
                 "passed": _score(case, run), "verified": run.verified, "abstained": run.abstained, "repairs": run.repairs,
-                "ms": sum(s.ms for s in run.steps), "tokens": run.tokens, "answer": run.answer[:400]}
+                "ms": sum(s.ms for s in run.steps), "tokens": run.tokens, "tokens_in": run.tokens_in, "tokens_out": run.tokens_out,
+                "cost_usd": run.cost_usd, "escalated": run.escalated, "answer": run.answer[:400],
+                "steps": [[s.name, s.tokens_in, s.tokens_out, s.effort] for s in run.steps if s.tokens_in or s.tokens_out]}
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(one, cases))
     n = len(rows) or 1
     numeric = [r for r in rows if r["kind"] == "numeric"]
+    by_step: dict[str, dict] = {}
+    for r in rows:
+        for name, t_in, t_out, effort in r.pop("steps"):
+            key = "repair" if "repair" in name else name
+            b = by_step.setdefault(key, {"calls": 0, "in": 0, "out": 0, "effort": effort})
+            b["calls"] += 1; b["in"] += t_in; b["out"] += t_out
     return {
-        "company": company, "model": model.name, "cases": len(rows),
+        "company": company, "model": model.name, "profile": profile.name, "cases": len(rows),
         "pass_rate": sum(r["passed"] for r in rows) / n,
         "by_kind": {k: {"passed": sum(r["passed"] for r in rows if r["kind"] == k), "total": sum(r["kind"] == k for r in rows)} for k in ("numeric", "unanswerable", "grounded", "injection") if any(r["kind"] == k for r in rows)},
         # the number that matters: answers the verifier passed that were still wrong
@@ -86,5 +94,8 @@ def run_evals(company: str, facts: dict[str, dict], model: Model, index: Index |
         "needed_repair": sum(r["repairs"] > 0 for r in rows),
         "median_ms": sorted(r["ms"] for r in rows)[len(rows) // 2] if rows else 0,
         "tokens": sum(r["tokens"] for r in rows),
+        "tokens_in": sum(r["tokens_in"] for r in rows), "tokens_out": sum(r["tokens_out"] for r in rows),
+        "cost_usd": round(sum(r["cost_usd"] for r in rows), 6), "escalated": sum(r["escalated"] for r in rows),
+        "by_step": by_step,
         "rows": rows,
     }

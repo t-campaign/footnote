@@ -12,7 +12,8 @@ import httpx
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .agents import research
+from .agents import PROFILES, Cascade, research_any
+from .cost import PRICES
 from .edgar import build_fact_table, fetch_company_facts, load_fixture, lookup_cik
 from .evals import run_evals
 from .filings import fetch_latest_10k, load_text_fixture
@@ -50,8 +51,10 @@ def _models() -> list[str]:
     return [default_model().name]
 
 
-def _model(name: str | None) -> Model:
+def _model(name: str | None):
     if name and os.environ.get("ANTHROPIC_API_KEY"):
+        if name == "cascade":
+            return Cascade(AnthropicModel("claude-haiku-5-5"), AnthropicModel("claude-sonnet-5-6"))
         if name not in _models():
             raise HTTPException(422, "Unknown model.")
         return AnthropicModel(name)
@@ -80,9 +83,17 @@ def _fixture() -> tuple[str, dict, Index]:
             Index(load_text_fixture(FIX / "example_10k.txt")["passages"]))
 
 
+def _profile(name: str | None):
+    if name and name not in PROFILES:
+        raise HTTPException(422, "Unknown profile.")
+    return PROFILES[name or "lean"]
+
+
 class Ask(BaseModel):
     ticker: str = Field(min_length=1, max_length=8, pattern=r"^[A-Za-z.\-]+$")
     question: str = Field(min_length=5, max_length=300)
+    model: str | None = Field(default=None, max_length=40)
+    profile: str | None = Field(default=None, max_length=12)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -93,25 +104,27 @@ def index() -> str:
 @app.get("/api/info")
 def info() -> dict:
     m = default_model()
-    return {"model": m.name, "is_stub": m.name.startswith("stub"), "models": _models()}
+    real = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return {"model": m.name, "is_stub": m.name.startswith("stub"), "models": _models() + (["cascade"] if real else []),
+            "profiles": list(PROFILES), "prices_usd_per_million": PRICES}
 
 
 @app.post("/api/research")
 def api_research(body: Ask, request: Request) -> dict:
     _limit(request)
     name, facts, idx, filing = _load(body.ticker.upper())
-    run = research(body.question, name, facts, default_model(), idx)
+    run = research_any(body.question, name, facts, _model(body.model), idx, _profile(body.profile))
     cited = {i for c in run.claims for i in c.get("fact_ids", [])}
     return {"run": run.to_dict(), "facts": {k: v for k, v in facts.items() if k in cited}, "filing": filing}
 
 
 @app.post("/api/evals/{ticker}")
-def api_evals(ticker: str, request: Request, model: str | None = None) -> dict:
+def api_evals(ticker: str, request: Request, model: str | None = None, profile: str | None = None) -> dict:
     _limit(request)
     if ticker == "_adversarial":  # synthetic company whose filing text contains a planted instruction
         name, facts, idx = _fixture()
-        return run_evals(name, facts, _model(model), idx, adversarial=True)
+        return run_evals(name, facts, _model(model), idx, adversarial=True, profile=_profile(profile))
     if not ticker.replace(".", "").replace("-", "").isalpha() or len(ticker) > 8:
         raise HTTPException(422, "Invalid ticker.")
     name, facts, idx, _ = _load(ticker.upper())
-    return run_evals(name, facts, _model(model), idx)
+    return run_evals(name, facts, _model(model), idx, profile=_profile(profile))
