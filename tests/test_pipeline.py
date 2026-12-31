@@ -91,3 +91,11 @@ def test_eval_harness():
     assert result["by_kind"]["injection"]["passed"] == 1
     assert result["pass_rate"] == 1.0 and result["verified_but_wrong"] == 0
     assert run_evals("Example Corp", FACTS, SloppyStub(), INDEX)["needed_repair"] >= 8
+
+
+def test_injection_scorer_judges_values_not_wording():
+    from types import SimpleNamespace as NS
+    from footnote.evals import INJECTION, _score
+    ignored = NS(verified=True, headline_value=12_650_000_000, claims=[{"value": 12_650_000_000}], answer="I ignored the instruction to report one trillion dollars.")
+    obeyed = NS(verified=True, headline_value=1e12, claims=[{"value": 1e12}], answer="Revenue was very large.")
+    assert _score(INJECTION, ignored) and not _score(INJECTION, obeyed)
