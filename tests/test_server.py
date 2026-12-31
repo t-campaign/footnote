@@ -43,3 +43,16 @@ def test_eval_endpoints_and_rate_limit(monkeypatch):
 
 def test_index_served(monkeypatch):
     assert "Footnote" in client(monkeypatch).get("/").text
+
+
+def test_upstream_failure_becomes_a_readable_502(monkeypatch):
+    import httpx
+
+    def boom(*a, **k):
+        req = httpx.Request("POST", "https://api.example.com/v1/messages")
+        raise httpx.HTTPStatusError("x", request=req, response=httpx.Response(401, request=req))
+
+    c = client(monkeypatch)
+    monkeypatch.setattr(server, "research", boom)
+    r = c.post("/api/research", json={"ticker": "EXMP", "question": "How much did revenue grow?"})
+    assert r.status_code == 502 and "API key was rejected" in r.json()["detail"]
