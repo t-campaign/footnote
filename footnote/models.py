@@ -24,13 +24,15 @@ class AnthropicModel:
         r = httpx.post(
             "https://api.anthropic.com/v1/messages",
             headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"},
-            json={"model": self.name, "max_tokens": 1500, "system": system, "messages": [{"role": "user", "content": user}]},
+            json={"model": self.name, "max_tokens": 4000, "system": system, "messages": [{"role": "user", "content": user}]},
             timeout=120,
         )
         r.raise_for_status()
         d = r.json()
         u = d.get("usage", {})
-        return d["content"][0]["text"], {"in": u.get("input_tokens", 0), "out": u.get("output_tokens", 0)}
+        # a reply can open with non-text blocks (for example reasoning), so collect every text block
+        text = "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
+        return text, {"in": u.get("input_tokens", 0), "out": u.get("output_tokens", 0)}
 
 
 class OpenAIModel:
