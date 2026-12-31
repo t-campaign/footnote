@@ -70,9 +70,6 @@ def analyst_system(p: Profile) -> str:
         "growth_pct = [later, earlier]; ratio_pct = [numerator, denominator]; difference = [a, b] meaning a-b. "
         "Values are raw: USD in dollars, percentages as 12.3. Every qualitative statement must be backed by a quote "
         "copied word for word (5+ words) from one passage" + ("; at most 3 quotes. " if p.compact else ". ")
-        # Added after reading the checker's rejections: most first-draft failures were a ratio's inputs
-        # quoted in the answer with no claim of their own. One sentence is cheaper than a retry.
-        + ("A figure written in the answer with no claim of its own fails the check: give each one a direct claim or leave it out. " if p.compact else "")
         + "If the evidence cannot answer the question, say so plainly and return no claims and no quotes."
     )
 
@@ -241,7 +238,9 @@ def research_any(question: str, company: str, facts: dict[str, dict], model, ind
     if not isinstance(model, Cascade):
         return research(question, company, facts, model, index, profile)
     first = research(question, company, facts, model.cheap, index, profile, max_repairs=1)
-    if first.verified or first.abstained:
+    # Declining is only trusted when there was nothing to read. If search found passages and the cheap
+    # model still declined, that is the one case where a stronger reader is worth paying for.
+    if first.verified or (first.abstained and not first.passages):
         first.model = model.name
         return first
     run = research(question, company, facts, model.strong, index, profile)

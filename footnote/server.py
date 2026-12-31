@@ -1,6 +1,7 @@
 """HTTP API + single-page UI. Runs locally with uvicorn and on Vercel as a Python function."""
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections import defaultdict
@@ -99,6 +100,12 @@ class Ask(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return (ROOT / "web" / "index.html").read_text()
+
+
+@app.get("/api/benchmarks")
+def benchmarks() -> JSONResponse:
+    """Measured results recorded from this deployment; the page renders them and anyone can re-run them."""
+    return JSONResponse(json.loads((ROOT / "web" / "benchmarks.json").read_text()))
 
 
 @app.get("/api/info")

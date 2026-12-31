@@ -100,9 +100,16 @@ def _to_number(token: str) -> float:
     return float(t) * mult
 
 
-def find_unbacked_numbers(answer: str, claims: list[dict]) -> list[str]:
-    """Any figure written in the prose must match some claim's value (after rounding)."""
+def find_unbacked_numbers(answer: str, claims: list[dict], facts: dict[str, dict] | None = None) -> list[str]:
+    """Any figure written in the prose must match a claim's value or a fact that a claim cites (after rounding).
+
+    The second half was added after reading rejected drafts: a model that wrote "net income of $72.88
+    billion divided by revenue of $130.50 billion" for a margin had cited both facts, so both figures
+    are traceable. Accepting them here costs nothing; asking the model to retry cost a full extra call.
+    """
     values = [float(c["value"]) for c in claims if isinstance(c.get("value"), (int, float))]
+    cited = {i for c in claims for i in c.get("fact_ids", []) if isinstance(i, str)}
+    values += [float(facts[i]["value"]) for i in cited if facts and i in facts]
     out = []
     for tok in _NUM.findall(answer):
         n = _to_number(tok)
@@ -132,5 +139,5 @@ def verify(answer: str, claims: list[dict], facts: dict[str, dict],
     quotes, passages = quotes or [], passages or {}
     quote_checks = [check_quote(q, passages) for q in quotes]
     quoted = " ".join(str(q.quote.get("text", "")) for q in quote_checks if q.status == "verbatim")
-    unbacked = [n for n in find_unbacked_numbers(answer, claims) if n not in quoted]
+    unbacked = [n for n in find_unbacked_numbers(answer, claims, facts) if n not in quoted]
     return Report([check_claim(c, facts) for c in claims], unbacked, quote_checks)
