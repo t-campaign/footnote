@@ -28,13 +28,14 @@
   nav { display:flex; gap:20px; flex-wrap:wrap; font-size:14px; margin-left:auto; }
   nav a { color:var(--soft); text-decoration:none; } nav a:hover { color:var(--ink); text-decoration:underline; }
 
-  .hero { padding:56px 0 28px; }
-  h1 { font:400 clamp(34px,5.2vw,58px)/1.06 var(--serif); letter-spacing:-.02em; margin:0 0 18px; max-width:17ch; }
+  .hero { padding-top:56px; padding-bottom:28px; }
+  select { max-width:100%; }
+  h1 { font:400 clamp(34px,5.2vw,58px)/1.06 var(--serif); letter-spacing:-.02em; margin:0 0 18px; max-width:22ch; }
   .lead { font-size:18px; color:var(--soft); max-width:62ch; margin:0; }
 
   section { border-top:1px solid var(--rule); padding:44px 0 52px; }
   .cols { display:grid; grid-template-columns:220px minmax(0,1fr); gap:36px; }
-  .cols > h2 { font:500 22px/1.2 var(--serif); margin:0; position:sticky; top:16px; align-self:start; }
+  .cols > h2 { font:500 22px/1.2 var(--serif); margin:0; align-self:start; }
   .cols > h2 small { display:block; font:400 14px/1.45 var(--sans); color:var(--soft); margin-top:8px; }
   p { margin:0 0 14px; max-width:70ch; } .soft { color:var(--soft); } .small { font-size:14px; }
   h3 { font:600 15px/1.3 var(--sans); margin:26px 0 8px; }
@@ -63,7 +64,8 @@
   .notes q { font-family:var(--serif); font-size:16px; quotes:"“" "”"; }
   .tag { font-size:13px; white-space:nowrap; padding:1px 8px; border-radius:2px; }
   .tag.ok { color:var(--tick); background:var(--tickbg); } .tag.no { color:var(--strike); background:var(--strikebg); }
-  code { font:13px var(--mono); background:var(--band); padding:1px 5px; border-radius:2px; }
+  code { font:13px var(--mono); background:var(--band); padding:1px 5px; border-radius:2px; white-space:nowrap; }
+  .notes code, .meter code { white-space:normal; }
   .trace { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); border-top:1px solid var(--rule); }
   .trace div { padding:12px 18px; border-right:1px solid var(--hair); font-size:13px; color:var(--soft); }
   .trace b { display:block; color:var(--ink); font-size:14px; }
@@ -94,7 +96,7 @@
   footer { border-top:1px solid var(--ink); padding:22px 0 60px; font-size:14px; color:var(--soft); }
 
   @media (max-width:820px) {
-    .cols { grid-template-columns:1fr; gap:16px; } .cols > h2 { position:static; }
+    .cols { grid-template-columns:minmax(0,1fr); gap:16px; }
     ol.flow { grid-template-columns:1fr; } ol.flow li { border-right:0; border-bottom:1px solid var(--rule); }
     .ask form { grid-template-columns:1fr; } .bar { grid-template-columns:1fr; gap:2px; } nav { margin-left:0; }
     .notes li { grid-template-columns:22px 1fr; } .notes .tag { grid-column:2; justify-self:start; }
@@ -112,7 +114,7 @@
 
 <main id="top">
 <div class="wrap hero">
-  <h1>Research agents that have to show their working.</h1>
+  <h1>Research agents that have to show their work.</h1>
   <p class="lead">Ask about any US-listed company. Agents answer from its SEC filings. Then a checker with no AI in it recomputes every number and looks up every quote in the source. Anything it cannot trace is sent back or refused.</p>
 </div>
 
