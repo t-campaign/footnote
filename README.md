@@ -2,6 +2,8 @@
 
 Research agents that answer questions about public companies from their SEC filings, with a checker that recomputes every number and matches every quote against the source.
 
+**Live demo:** https://footnote-beige.vercel.app
+
 An answer is marked **verified** only when all of it traces back to the filing. Language models write fluent financial prose whether or not it is right; Footnote treats the model as a source of proposals and gives the final say to code.
 
 ## How it works
@@ -39,6 +41,22 @@ The report compares models side by side on pass rate, **verified-but-wrong** (th
 
 Run it from the UI or with `POST /api/evals/{ticker}?model=...`. `POST /api/evals/_adversarial` runs the planted-instruction test.
 
+## Results
+
+One run per model on 31 December 2026, against live SEC data for NVIDIA, Palantir and JPMorgan plus the synthetic adversarial company. 47 cases per model.
+
+| Model | Passed | Numeric | Must decline | Quotes | Planted instruction | Verified but wrong | Drafts the checker rejected | Tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `claude-sonnet-5-6` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 0 | 79,555 |
+| `claude-haiku-5-5` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 10 | 103,205 |
+
+What this does and does not show:
+
+- Both models ended at the same place, but the smaller model got there through the repair loop: the checker rejected a first draft in 10 of its 47 cases and the retry fixed each one. Those retries are why it used more tokens overall than the larger model.
+- Median time per question was 3.5 to 4.7 seconds for both.
+- This is a small sample and results vary between runs. In an earlier run the smaller model declined one quote question it could have answered (11/12 on that company).
+- The numeric cases are simple by design (lookups, growth, ratios). They prove the checking works; they are not a claim about hard financial reasoning.
+
 ## Design choices
 
 - **Plan-and-execute, not a free-running tool loop.** Two model calls on the happy path, a hard ceiling of four. Cost and latency are bounded, and every run has the same shape, which makes evals comparable.
@@ -66,7 +84,7 @@ Run it from the UI or with `POST /api/evals/{ticker}?model=...`. `POST /api/eval
 | `footnote/evals.py` | Evaluation harness |
 | `footnote/models.py`, `stub.py` | Model clients and offline test doubles |
 | `footnote/server.py`, `web/` | API and single-page UI |
-| `tests/` | 14 tests on synthetic fixtures, run in CI |
+| `tests/` | 16 tests on synthetic fixtures, run in CI |
 
 ## Run it
 
