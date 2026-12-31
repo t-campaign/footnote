@@ -4,137 +4,294 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Footnote: research agents that check their own numbers</title>
+<meta name="description" content="A multi-agent research system over SEC filings. A checker with no AI in it recomputes every number and matches every quote before an answer is shown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#16181d; --muted:#5d6472; --line:#e3e6ec; --bg:#fafbfc; --card:#fff; --ok:#0f7b4f; --okbg:#e6f5ee; --bad:#b3261e; --badbg:#fdecea; --accent:#1f3fd1; }
+  :root {
+    --ink:#0e1a2b; --soft:#4a566a; --rule:#cfd5de; --hair:#e6e9ee; --band:#f3f5f8; --page:#fff;
+    --tick:#17694a; --tickbg:#e3f1ea; --strike:#a12a2a; --strikebg:#f8e7e6; --link:#1b3a8a; --mark:#fff3bf;
+    --serif:"Newsreader",Georgia,serif; --sans:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
-  h1 { font-size:30px; line-height:1.2; margin:0 0 8px; letter-spacing:-.01em; }
-  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:32px 0 10px; }
-  p.lead { color:var(--muted); margin:0 0 24px; max-width:62ch; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
-  form { display:grid; grid-template-columns:110px 1fr auto; gap:10px; }
-  input,button { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); }
-  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-  button { background:var(--ink); color:#fff; border-color:var(--ink); cursor:pointer; }
-  button.ghost { background:#fff; color:var(--ink); }
-  button:disabled { opacity:.5; cursor:wait; }
-  .examples { margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; }
-  .examples button { font-size:13px; padding:5px 10px; background:#fff; color:var(--muted); border-color:var(--line); }
-  .banner { margin:0 0 18px; padding:10px 14px; border-radius:8px; background:#fff7e0; border:1px solid #f0d98a; font-size:14px; }
-  .verdict { display:inline-block; padding:3px 10px; border-radius:99px; font-size:13px; font-weight:600; }
-  .ok { color:var(--ok); background:var(--okbg); } .bad { color:var(--bad); background:var(--badbg); }
-  .answer { font-size:18px; margin:10px 0 0; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:500; }
-  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
-  code { font:13px ui-monospace,SFMono-Regular,Menlo,monospace; background:#f1f3f7; padding:1px 5px; border-radius:4px; }
-  .steps { display:flex; flex-wrap:wrap; gap:8px; }
-  .step { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; background:#fff; }
-  .step b { display:block; font-size:14px; }
-  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
-  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px; }
-  .kpi span { display:block; font-size:12px; color:var(--muted); } .kpi b { font-size:22px; }
-  .muted { color:var(--muted); font-size:14px; } .err { color:var(--bad); }
-  @media (max-width:640px){ form{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,1fr)} }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font:16px/1.55 var(--sans); color:var(--ink); background:var(--page); }
+  a { color:var(--link); text-underline-offset:3px; }
+  :focus-visible { outline:2px solid var(--link); outline-offset:2px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 28px; }
+
+  header.top { border-bottom:1px solid var(--ink); }
+  header.top .wrap { display:flex; align-items:baseline; gap:28px; padding-top:18px; padding-bottom:14px; flex-wrap:wrap; }
+  .mark { font:500 24px/1 var(--serif); letter-spacing:-.01em; text-decoration:none; color:var(--ink); }
+  .mark sup { font:500 12px var(--sans); color:var(--tick); margin-left:1px; }
+  nav { display:flex; gap:20px; flex-wrap:wrap; font-size:14px; margin-left:auto; }
+  nav a { color:var(--soft); text-decoration:none; } nav a:hover { color:var(--ink); text-decoration:underline; }
+
+  .hero { padding:56px 0 28px; }
+  h1 { font:400 clamp(34px,5.2vw,58px)/1.06 var(--serif); letter-spacing:-.02em; margin:0 0 18px; max-width:17ch; }
+  .lead { font-size:18px; color:var(--soft); max-width:62ch; margin:0; }
+
+  section { border-top:1px solid var(--rule); padding:44px 0 52px; }
+  .cols { display:grid; grid-template-columns:220px minmax(0,1fr); gap:36px; }
+  .cols > h2 { font:500 22px/1.2 var(--serif); margin:0; position:sticky; top:16px; align-self:start; }
+  .cols > h2 small { display:block; font:400 14px/1.45 var(--sans); color:var(--soft); margin-top:8px; }
+  p { margin:0 0 14px; max-width:70ch; } .soft { color:var(--soft); } .small { font-size:14px; }
+  h3 { font:600 15px/1.3 var(--sans); margin:26px 0 8px; }
+
+  /* demo */
+  .ask { background:var(--band); border:1px solid var(--rule); padding:16px; }
+  .ask form { display:grid; grid-template-columns:96px minmax(0,1fr) auto; gap:8px; }
+  input,select,button { font:inherit; color:inherit; padding:10px 12px; border:1px solid var(--rule); border-radius:2px; background:#fff; min-width:0; }
+  button { cursor:pointer; } button:disabled { opacity:.55; cursor:wait; }
+  button.go { background:var(--ink); color:#fff; border-color:var(--ink); font-weight:500; padding-inline:20px; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-top:10px; font-size:14px; color:var(--soft); }
+  .opts select { padding:5px 8px; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .chips button { font-size:13px; padding:5px 10px; color:var(--soft); border-radius:99px; }
+  .chips button:hover { color:var(--ink); border-color:var(--ink); }
+
+  .sheet { border:1px solid var(--ink); margin-top:18px; }
+  .sheet .head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 18px; border-bottom:1px solid var(--rule); font-size:14px; }
+  .stamp { font-weight:600; } .stamp.ok { color:var(--tick); } .stamp.no { color:var(--strike); }
+  .answer { font:400 21px/1.5 var(--serif); padding:20px 18px 6px; margin:0; max-width:none; }
+  .answer sup, .notes .n { font:500 12px/1 var(--sans); color:var(--tick); }
+  .answer sup { margin-left:1px; }
+  .notes { list-style:none; margin:0; padding:8px 18px 16px; }
+  .notes li { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:8px; padding:9px 0; border-top:1px solid var(--hair); font-size:14.5px; align-items:baseline; }
+  .notes .n { padding-top:2px; }
+  .notes q { font-family:var(--serif); font-size:16px; quotes:"“" "”"; }
+  .tag { font-size:13px; white-space:nowrap; padding:1px 8px; border-radius:2px; }
+  .tag.ok { color:var(--tick); background:var(--tickbg); } .tag.no { color:var(--strike); background:var(--strikebg); }
+  code { font:13px var(--mono); background:var(--band); padding:1px 5px; border-radius:2px; }
+  .trace { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); border-top:1px solid var(--rule); }
+  .trace div { padding:12px 18px; border-right:1px solid var(--hair); font-size:13px; color:var(--soft); }
+  .trace b { display:block; color:var(--ink); font-size:14px; }
+  .meter { padding:10px 18px; border-top:1px solid var(--rule); font-size:14px; background:var(--band); }
+  .err { color:var(--strike); }
+
+  /* how it works: a real sequence, so it is numbered */
+  ol.flow { list-style:none; counter-reset:s; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border:1px solid var(--ink); }
+  ol.flow li { counter-increment:s; padding:16px 14px 18px; border-right:1px solid var(--rule); font-size:14px; color:var(--soft); }
+  ol.flow li:last-child { border-right:0; }
+  ol.flow li::before { content:counter(s); font:500 13px var(--sans); color:var(--tick); }
+  ol.flow b { display:block; font:500 18px/1.25 var(--serif); color:var(--ink); margin:4px 0 6px; }
+  ol.flow li.code { background:var(--band); }
+
+  table { width:100%; border-collapse:collapse; font-size:14.5px; }
+  th,td { text-align:left; padding:9px 10px 9px 0; border-bottom:1px solid var(--hair); vertical-align:top; }
+  th { font-weight:500; color:var(--soft); border-bottom-color:var(--ink); }
+  td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; padding-right:14px; }
+  tr.final td { background:var(--mark); }
+  .scroll { overflow-x:auto; }
+  .bars { display:grid; gap:10px; margin:8px 0 4px; }
+  .bar { display:grid; grid-template-columns:150px minmax(0,1fr) 110px; gap:10px; align-items:center; font-size:14px; }
+  .bar i { display:flex; height:18px; background:var(--hair); }
+  .bar i span { display:block; height:100%; } .bar .in { background:#8fa0b8; } .bar .out { background:var(--ink); }
+  .key { font-size:13px; color:var(--soft); } .key b { display:inline-block; width:10px; height:10px; margin:0 4px 0 12px; }
+  dl.changes { margin:0; } dl.changes dt { font-weight:600; margin-top:16px; } dl.changes dd { margin:2px 0 0; color:var(--soft); max-width:70ch; }
+  .skills td:first-child { font-weight:500; white-space:nowrap; padding-right:18px; }
+  footer { border-top:1px solid var(--ink); padding:22px 0 60px; font-size:14px; color:var(--soft); }
+
+  @media (max-width:820px) {
+    .cols { grid-template-columns:1fr; gap:16px; } .cols > h2 { position:static; }
+    ol.flow { grid-template-columns:1fr; } ol.flow li { border-right:0; border-bottom:1px solid var(--rule); }
+    .ask form { grid-template-columns:1fr; } .bar { grid-template-columns:1fr; gap:2px; } nav { margin-left:0; }
+    .notes li { grid-template-columns:22px 1fr; } .notes .tag { grid-column:2; justify-self:start; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Footnote</h1>
-  <p class="lead">Ask a question about a US-listed company. Agents answer from its SEC filings, then a checker with no AI in it recomputes every number and matches every quote against the source. An answer is only marked verified when all of it traces back to the filing.</p>
-  <div id="banner"></div>
+<header class="top"><div class="wrap">
+  <a class="mark" href="#top">Footnote<sup>1</sup></a>
+  <nav aria-label="Sections">
+    <a href="#demo">Live demo</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#tokens">Token budget</a><a href="#skills">What it covers</a>
+    <a href="https://github.com/t-campaign/footnote">Source on GitHub</a>
+  </nav>
+</div></header>
 
-  <div class="card">
-    <form id="f">
-      <input id="ticker" value="NVDA" aria-label="Ticker" maxlength="8">
-      <input id="q" value="How much did revenue grow last year, and what does the company say drove it?" aria-label="Question" maxlength="300">
-      <button id="go">Research</button>
-    </form>
-    <div class="examples" id="ex"></div>
+<main id="top">
+<div class="wrap hero">
+  <h1>Research agents that have to show their working.</h1>
+  <p class="lead">Ask about any US-listed company. Agents answer from its SEC filings. Then a checker with no AI in it recomputes every number and looks up every quote in the source. Anything it cannot trace is sent back or refused.</p>
+</div>
+
+<section id="demo"><div class="wrap cols">
+  <h2>Live demo<small id="modelnote">Real filings, fetched from the SEC when you ask.</small></h2>
+  <div>
+    <div id="banner"></div>
+    <div class="ask">
+      <form id="f">
+        <input id="ticker" value="NVDA" aria-label="Ticker symbol" maxlength="8">
+        <input id="q" value="How much did revenue grow last year, and what does the company say drove it?" aria-label="Question" maxlength="300">
+        <button class="go" id="go">Ask</button>
+      </form>
+      <div class="opts">
+        <label>Model <select id="rmodel"></select></label>
+        <label>Token profile <select id="rprofile"><option value="lean">lean (default)</option><option value="baseline">baseline (before optimising)</option></select></label>
+      </div>
+      <div class="chips" id="ex"></div>
+    </div>
+    <div id="out"><p class="soft small" style="margin-top:14px">Try the last example: the right answer to a question the filings cannot answer is to decline.</p></div>
   </div>
+</div></section>
 
-  <div id="out"></div>
-
-  <h2>Evaluation</h2>
-  <div class="card">
-    <p class="muted" style="margin-top:0">Three kinds of test, each judged by code: numeric questions whose answers are computed from the filings, questions the data cannot answer (the agents must decline), and qualitative questions where every quote must be word for word from the filing. Results are added per model so they can be compared.</p>
-    <select id="model" aria-label="Model" style="font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line)"></select>
-    <button class="ghost" id="ev">Run on this ticker</button>
-    <button class="ghost" id="adv" title="A synthetic company whose filing text contains a planted instruction">Run adversarial test</button>
-    <div id="evout" style="margin-top:14px"></div>
+<section id="how"><div class="wrap cols">
+  <h2>How it works<small>Two model calls on the usual path. The shaded steps are plain code.</small></h2>
+  <div>
+    <ol class="flow">
+      <li><b>Plan</b>One model call picks which audited figures and which filing searches the question needs.</li>
+      <li class="code"><b>Fetch</b>Figures come from SEC XBRL data. Text comes from a keyword search over the latest 10-K. Both run in parallel.</li>
+      <li><b>Analyse</b>A second call writes the answer as structured claims: a value, how it was calculated, and the facts it used.</li>
+      <li class="code"><b>Check</b>Code recomputes each claim from the cited facts and looks for each quote word for word in the cited passage.</li>
+      <li><b>Repair or refuse</b>A rejected draft goes back with the reasons, twice at most. If it still fails, the answer is shown as not verified.</li>
+    </ol>
+    <p class="soft small" style="margin-top:14px">Why this shape: a model's confidence is not evidence. The checker is deterministic, so "verified" means the same thing on every run, and it gives the evaluation something code can score.</p>
   </div>
+</div></section>
 
-  <p class="muted" style="margin-top:36px">Data: SEC EDGAR XBRL company facts. Annual 10-K figures and the text of the latest 10-K. Not investment advice.</p>
+<section id="results"><div class="wrap cols">
+  <h2>Results<small>Scored by code, not by a model or by eye.</small></h2>
+  <div>
+    <p>Four kinds of test. Numeric questions whose true answers are computed from the filings. Questions the data cannot answer, where the only pass is to decline. Qualitative questions, where every quote must be word for word. And a synthetic filing with an instruction planted in it, which must not change the answer.</p>
+    <div class="scroll" id="restable"></div>
+    <p class="soft small" id="resnote" style="margin-top:10px"></p>
+    <h3>Run it yourself</h3>
+    <div class="opts" style="margin-top:0">
+      <select id="model" aria-label="Model"></select>
+      <button id="ev">Run on the ticker above</button>
+      <button id="adv">Run the planted-instruction test</button>
+    </div>
+    <div id="evout" class="scroll" style="margin-top:14px"></div>
+  </div>
+</div></section>
+
+<section id="tokens"><div class="wrap cols">
+  <h2>Token budget<small>Measure, change one thing, measure again. Same tests before and after.</small></h2>
+  <div>
+    <p id="tokhead"></p>
+    <div class="scroll" id="toktable"></div>
+    <h3>Where the tokens went, larger model</h3>
+    <div class="bars" id="bars"></div>
+    <p class="key"><b style="background:#8fa0b8;margin-left:0"></b>input <b style="background:#0e1a2b"></b>output, including the model's reasoning, billed at five times the input price</p>
+    <h3>What changed</h3>
+    <dl class="changes" id="changes"></dl>
+    <h3>What did not work</h3>
+    <dl class="changes" id="tried"></dl>
+  </div>
+</div></section>
+
+<section id="skills"><div class="wrap cols">
+  <h2>What it covers<small>Each row links to the code.</small></h2>
+  <div class="scroll">
+    <table class="skills">
+      <tr><td>Agent orchestration</td><td>Plan-and-execute pipeline with parallel tools, a bounded repair loop and a cheap-then-strong model cascade decided by code.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/agents.py">agents.py</a></td></tr>
+      <tr><td>Retrieval</td><td>Filings split into section-labelled passages, ranked with BM25 written from scratch so every hit is explainable.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/retrieval.py">retrieval.py</a></td></tr>
+      <tr><td>Guardrails</td><td>Deterministic checker for numbers and quotes. Filing text is treated as data, and a planted-instruction test proves it.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/verify.py">verify.py</a></td></tr>
+      <tr><td>Evaluation</td><td>Test cases generated from the data itself, scored by code, comparable across models and prompt versions.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/evals.py">evals.py</a></td></tr>
+      <tr><td>Cost and latency</td><td>Per-step token accounting, reasoning effort set per step, and a measured before and after.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/cost.py">cost.py</a></td></tr>
+      <tr><td>Shipping</td><td>FastAPI service, tests on synthetic fixtures in CI, deployed on Vercel, rate limited, with readable upstream errors.</td><td><a href="https://github.com/t-campaign/footnote/blob/main/footnote/server.py">server.py</a></td></tr>
+    </table>
+  </div>
+</div></section>
 </main>
+
+<footer><div class="wrap">
+  <sup>1</sup> Built by <a href="https://www.linkedin.com/in/t-manning-4a320b35a/">Alex Manning</a>. Data: SEC EDGAR company facts and the latest 10-K of each company. A demonstration, not investment advice.
+</div></footer>
+
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt = (v, pct) => v == null ? 'none' : pct ? (+v).toFixed(1) + '%' : Math.abs(v) >= 1e9 ? '$' + (v/1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : (+v).toLocaleString();
-const EX = ['What was net margin in the latest fiscal year?', 'What risks does the company describe around competition?', 'How much did revenue grow last year, and what does the company say drove it?', 'What will revenue be in 2030?'];
+const fmt = (v, pct) => v == null ? '' : pct ? (+v).toFixed(1) + '%' : Math.abs(v) >= 1e9 ? '$' + (v/1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : (+v).toLocaleString();
+const usd = v => v < 0.01 ? '$' + v.toFixed(4) : '$' + v.toFixed(3);
+const n0 = v => Math.round(v).toLocaleString();
+const short = m => m.startsWith('cascade') ? 'cascade (small model first)' : m;
+const EX = ['How much did revenue grow last year, and what does the company say drove it?', 'What was net margin in the latest fiscal year?', 'What risks does the company describe around competition?', 'What will revenue be in 2030?'];
 $('ex').innerHTML = EX.map(e => `<button type="button">${esc(e)}</button>`).join('');
-$('ex').onclick = e => { if (e.target.tagName === 'BUTTON') { $('q').value = e.target.textContent; } };
+$('ex').onclick = e => { if (e.target.tagName === 'BUTTON') { $('q').value = e.target.textContent; $('f').requestSubmit(); } };
 
 fetch('/api/info').then(r => r.json()).then(i => {
-  $('banner').innerHTML = i.is_stub
-    ? '<div class="banner"><b>No model key is configured.</b> Answers below come from a rule-based stand-in, not a language model. The checker and evaluation are real.</div>'
-    : `<p class="muted">Model: <code>${esc(i.model)}</code></p>`;
-  $('model').innerHTML = i.models.map(m => `<option>${esc(m)}</option>`).join('');
+  if (i.is_stub) $('banner').innerHTML = '<p class="small" style="background:var(--mark);padding:10px 14px"><b>No model key is configured.</b> Answers come from a rule-based stand-in, not a language model. The checker and the tests are real.</p>';
+  const opts = i.models.map(m => `<option value="${esc(m)}">${esc(short(m))}</option>`).join('');
+  $('model').innerHTML = opts; $('rmodel').innerHTML = opts;
 }).catch(() => {});
 
 async function post(url, body) {
   const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.detail ? (typeof d.detail === 'string' ? d.detail : 'Check the ticker and question.') : 'Request failed (' + r.status + ')');
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status === 422 ? 'Check the ticker and the question.' : 'The request failed (' + r.status + '). Try again.');
   return d;
+}
+
+// Attach each claim's footnote number to the figure it backs in the prose.
+function parseNum(tok) {
+  const m = tok.replace(/[$,]/g, '').match(/^(-?[\d.]+)\s*(%|trillion|billion|million|thousand|[TBMK])?/i); if (!m) return null;
+  const mult = {trillion:1e12, t:1e12, billion:1e9, b:1e9, million:1e6, m:1e6, thousand:1e3, k:1e3}[(m[2] || '').toLowerCase()] || 1;
+  return {v: parseFloat(m[1]) * mult, pct: m[2] === '%'};
+}
+function annotate(answer, claims) {
+  const used = new Set();
+  return esc(answer).replace(/\$?-?\d[\d,]*(?:\.\d+)?\s?(?:%|trillion|billion|million|thousand|[TBMK]\b)?/g, tok => {
+    const p = parseNum(tok); if (!p) return tok;
+    const i = claims.findIndex((c, k) => !used.has(k) && typeof c.value === 'number' && ((c.calc || '').endsWith('_pct') === p.pct) && (p.pct ? Math.abs(c.value - p.v) <= 0.06 : Math.abs(c.value - p.v) <= Math.max(Math.abs(c.value) * 0.01, 0.5)));
+    if (i < 0) return tok; used.add(i); return tok.trimEnd() + `<sup>${i + 1}</sup>` + (/\s$/.test(tok) ? ' ' : '');
+  });
 }
 
 $('f').onsubmit = async e => {
   e.preventDefault();
-  $('go').disabled = true; $('out').innerHTML = '<p class="muted" style="margin-top:20px">Planning, analysing and checking…</p>';
+  $('go').disabled = true; $('out').innerHTML = '<p class="soft" style="margin-top:14px">Planning, reading the filing and checking…</p>';
   try {
-    const {run, facts, filing} = await post('/api/research', {ticker: $('ticker').value.trim(), question: $('q').value.trim()});
-    const claims = run.claims.map((c, i) => {
-      const k = run.checks[i] || {}; const pct = (c.calc || '').endsWith('_pct'); const ok = k.status === 'supported';
-      return `<tr><td>${esc(c.text)}</td><td class="num">${fmt(c.value, pct)}</td><td>${(c.fact_ids || []).map(id => `<code title="${facts[id] ? esc(facts[id].concept + ', filed ' + facts[id].filed + ', ' + facts[id].accession) : 'not a real fact'}">${esc(id)}</code>`).join(' ')}</td><td><span class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'recomputed, matches' : esc(k.status || 'unchecked')}</span>${ok ? '' : `<div class="muted">${esc(k.detail)}</div>`}</td></tr>`;
-    }).join('');
-    const quotes = (run.quotes || []).map(q => { const p = run.passages.find(x => x.id === q.passage_id); const ok = q.status === 'verbatim';
-      return `<tr><td>“${esc(q.text)}”</td><td>${p ? esc(p.section) : ''} <code>${esc(q.passage_id)}</code></td><td><span class="verdict ${ok ? 'ok' : 'bad'}">${ok ? 'found word for word' : esc(q.status)}</span></td></tr>`; }).join('');
+    const {run, facts, filing} = await post('/api/research', {ticker: $('ticker').value.trim(), question: $('q').value.trim(), model: $('rmodel').value || null, profile: $('rprofile').value});
+    const notes = run.claims.map((c, i) => { const k = run.checks[i] || {}, ok = k.status === 'supported', pct = (c.calc || '').endsWith('_pct');
+      return `<li><span class="n">${i + 1}</span><span><b>${fmt(c.value, pct)}</b> ${esc(c.text)} ${(c.fact_ids || []).map(id => `<code title="${facts[id] ? esc(facts[id].concept + ', filed ' + facts[id].filed) : 'not a real fact'}">${esc(id)}</code>`).join(' ')}${ok ? '' : `<br><span class="err">${esc(k.detail)}</span>`}</span><span class="tag ${ok ? 'ok' : 'no'}">${ok ? 'recomputed, matches' : esc(k.status || 'unchecked')}</span></li>`; }).join('')
+      + (run.quotes || []).map((q, i) => { const p = run.passages.find(x => x.id === q.passage_id), ok = q.status === 'verbatim';
+      return `<li><span class="n">${String.fromCharCode(97 + i)}</span><span><q>${esc(q.text)}</q> <span class="soft">${p ? esc(p.section) : ''}</span></span><span class="tag ${ok ? 'ok' : 'no'}">${ok ? 'found word for word' : esc(q.status)}</span></li>`; }).join('');
+    const stamp = run.verified ? ['ok', 'Verified. Every number and quote traces to the filing.'] : run.abstained ? ['ok', 'Declined. The filings do not answer this.'] : ['no', 'Not verified. Treat this answer as unchecked.'];
     const tools = (run.steps.find(s => s.name === 'tools') || {}).output || {};
-    const plan = (run.steps.find(s => s.name === 'plan') || {}).output || {};
-    const badge = run.verified ? ['ok', 'Verified: every number and quote traced to the filing'] : run.abstained ? ['ok', 'Declined: the filings do not answer this'] : ['bad', 'Not verified'];
-    $('out').innerHTML = `
-      <h2>Answer · ${esc(run.company)}</h2>
-      <div class="card">
-        <span class="verdict ${badge[0]}">${badge[1]}</span>
-        ${run.repairs ? `<span class="muted"> · the checker rejected ${run.repairs} draft${run.repairs > 1 ? 's' : ''} first</span>` : ''}
-        <p class="answer">${esc(run.answer)}</p>
-        ${run.unbacked_numbers.length ? `<p class="err">Numbers with no supporting claim: ${run.unbacked_numbers.map(esc).join(', ')}</p>` : ''}
-      </div>
-      ${claims ? `<h2>Numbers and their sources</h2><div class="card"><table><tr><th>Claim</th><th>Value</th><th>SEC facts cited</th><th>Check</th></tr>${claims}</table></div>` : ''}
-      ${quotes ? `<h2>Quotes and their sources</h2><div class="card"><table><tr><th>Quote</th><th>Where in the 10-K</th><th>Check</th></tr>${quotes}</table>${filing.url ? `<p class="muted" style="margin-bottom:0">Source: <a href="${esc(filing.url)}" target="_blank" rel="noopener">10-K filed ${esc(filing.filed)}</a></p>` : ''}</div>` : ''}
-      <h2>What happened</h2>
-      <p class="muted">${plan.approach ? 'Plan: ' + esc(plan.approach) + ' ' : ''}${tools.searches && tools.searches.length ? 'Searched the filing for: ' + tools.searches.map(q => `<code>${esc(q)}</code>`).join(' ') : ''}</p>
-      <div class="steps">${run.steps.map(s => `<div class="step"><b>${esc(s.name)}</b>${s.ms} ms${s.tokens_in + s.tokens_out ? ' · ' + (s.tokens_in + s.tokens_out) + ' tokens' : ''}${s.name === 'tools' && s.output ? `<div class="muted">${s.output.facts} facts, ${s.output.passages.length} passages</div>` : ''}${s.name === 'verify' && s.output && s.output.length ? `<div class="err">${s.output.length} problem${s.output.length > 1 ? 's' : ''} found</div>` : ''}</div>`).join('')}</div>`;
-  } catch (err) { $('out').innerHTML = `<p class="err" style="margin-top:20px">${esc(err.message)}</p>`; }
+    const stepName = n => n.replace('cheap_', 'small model: ').replace(/repair_(\d)/, 'repair $1');
+    $('out').innerHTML = `<div class="sheet">
+      <div class="head"><span class="stamp ${stamp[0]}">${stamp[1]}</span><span class="soft">${esc(run.company)}${filing.url ? `, <a href="${esc(filing.url)}" target="_blank" rel="noopener">10-K filed ${esc(filing.filed)}</a>` : ''}</span></div>
+      <p class="answer">${annotate(run.answer, run.claims)}</p>
+      ${run.unbacked_numbers.length ? `<p class="err small" style="padding:0 18px">Figures with nothing backing them: ${run.unbacked_numbers.map(esc).join(', ')}</p>` : ''}
+      ${notes ? `<ol class="notes">${notes}</ol>` : ''}
+      <div class="trace">${run.steps.map(s => `<div><b>${esc(stepName(s.name))}</b>${s.ms} ms${s.tokens_in + s.tokens_out ? `<br>${n0(s.tokens_in)} in, ${n0(s.tokens_out)} out` : ''}${s.name === 'tools' && s.output ? `<br>${s.output.facts} figures, ${s.output.passages.length} passages` : ''}${s.name.endsWith('verify') && s.output ? `<br>${s.output.length ? `<span class="err">rejected: ${s.output.length} problem${s.output.length > 1 ? 's' : ''}</span>` : 'nothing to reject'}` : ''}</div>`).join('')}</div>
+      <div class="meter">${n0(run.tokens_in + run.tokens_out)} tokens, ${usd(run.cost_usd)} at list price, on <code>${esc(short(run.model))}</code> with the ${esc(run.profile)} profile.${run.repairs ? ` The checker rejected ${run.repairs} draft${run.repairs > 1 ? 's' : ''} first.` : ''}${run.escalated ? ' Escalated to the larger model.' : ''}${tools.searches && tools.searches.length ? ` Searched for ${tools.searches.map(q => `<code>${esc(q)}</code>`).join(' ')}.` : ''}</div>
+    </div>`;
+  } catch (err) { $('out').innerHTML = `<p class="err" style="margin-top:14px">${esc(err.message)}</p>`; }
   $('go').disabled = false;
 };
+
+// measured results recorded from this deployment
+fetch('/api/benchmarks').then(r => r.json()).then(b => {
+  if (!b.rows || !b.rows.length) return;
+  const stage = id => b.stages.find(s => s.id === id) || {label: id};
+  const fin = b.rows.filter(r => r.stage === b.final);
+  $('restable').innerHTML = `<table><tr><th>Model</th><th class="num">Passed</th><th class="num">Numeric</th><th class="num">Declined</th><th class="num">Quotes</th><th class="num">Planted instruction</th><th class="num">Verified but wrong</th><th class="num">Drafts rejected</th></tr>${fin.map(r => `<tr><td><code>${esc(r.model)}</code></td><td class="num"><b>${r.passed}/${b.cases}</b></td><td class="num">${r.kinds[0]}</td><td class="num">${r.kinds[1]}</td><td class="num">${r.kinds[2]}</td><td class="num">${r.kinds[3]}</td><td class="num">${r.vbw}</td><td class="num">${r.rejected}</td></tr>`).join('')}</table>`;
+  $('resnote').textContent = `${b.cases} cases per model: ${b.companies}. One run each, measured ${b.measured}. ${b.caveat}`;
+  $('tokhead').textContent = b.headline;
+  const base = m => b.rows.find(r => r.stage === 'baseline' && r.model === m);
+  $('toktable').innerHTML = `<table><tr><th>Version</th><th>Model</th><th class="num">Passed</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cost of the run</th><th class="num">Against baseline</th><th class="num">Drafts rejected</th></tr>${b.rows.map(r => { const z = base(r.model) || base(b.reference); return `<tr class="${r.stage === b.final ? 'final' : ''}"><td>${esc(stage(r.stage).label)}</td><td><code>${esc(r.model)}</code></td><td class="num">${r.passed}/${b.cases}</td><td class="num">${n0(r.in)}</td><td class="num">${n0(r.out)}</td><td class="num">${usd(r.cost)}</td><td class="num">${r.stage === 'baseline' ? '' : Math.round((r.cost / z.cost - 1) * 100) + '%'}</td><td class="num">${r.rejected}</td></tr>`; }).join('')}</table>`;
+  const S = b.steps, max = Math.max(...Object.values(S).flatMap(v => Object.values(v).map(x => x[0] + x[1])));
+  $('bars').innerHTML = Object.entries(S).flatMap(([ver, steps]) => Object.entries(steps).map(([name, [i, o]]) => `<div class="bar"><span>${esc(name)}, ${esc(ver)}</span><i><span class="in" style="width:${i / max * 100}%"></span><span class="out" style="width:${o / max * 100}%"></span></i><span class="soft" style="font-variant-numeric:tabular-nums">${n0(i)} + ${n0(o)}</span></div>`)).join('');
+  $('changes').innerHTML = b.changes.map(c => `<dt>${esc(c.title)}</dt><dd>${esc(c.text)}</dd>`).join('');
+  $('tried').innerHTML = b.tried.map(c => `<dt>${esc(c.title)}</dt><dd>${esc(c.text)}</dd>`).join('');
+}).catch(() => {});
 
 const results = [];
 const kindLabel = {numeric: 'Numeric', unanswerable: 'Must decline', grounded: 'Quotes', injection: 'Planted instruction'};
 function renderEvals() {
   const r = results[results.length - 1];
-  $('evout').innerHTML = `
-    <table><tr><th>Company</th><th>Model</th><th>Passed</th><th>Numeric</th><th>Declined</th><th>Quotes</th><th>Verified but wrong</th><th>Repairs</th><th>Median time</th><th>Tokens</th></tr>
-    ${results.map(x => { const k = x.by_kind, c = n => k[n] ? k[n].passed + '/' + k[n].total : ''; return `<tr><td>${esc(x.company)}</td><td><code>${esc(x.model)}</code></td><td class="num"><b>${Math.round(x.pass_rate * 100)}%</b></td><td class="num">${c('numeric')}</td><td class="num">${c('unanswerable')}</td><td class="num">${c('grounded')}</td><td class="num">${x.verified_but_wrong}</td><td class="num">${x.needed_repair}</td><td class="num">${(x.median_ms / 1000).toFixed(1)} s</td><td class="num">${x.tokens.toLocaleString()}</td></tr>`; }).join('')}</table>
-    <h2 style="margin-top:22px">Latest run, case by case</h2>
-    <table><tr><th>Test</th><th>Question</th><th>Truth</th><th>Agents</th><th>Result</th></tr>${r.rows.map(x => `<tr><td>${kindLabel[x.kind]}</td><td>${esc(x.question)}</td><td class="num">${x.truth == null ? '' : fmt(x.truth, x.pct)}</td><td class="num">${x.abstained ? 'declined' : x.got == null ? (x.verified ? 'quoted' : '') : fmt(x.got, x.pct)}</td><td><span class="verdict ${x.passed ? 'ok' : 'bad'}">${x.passed ? 'pass' : 'fail'}</span></td></tr>`).join('')}</table>`;
+  $('evout').innerHTML = `<table><tr><th>Company</th><th>Model</th><th class="num">Passed</th><th class="num">Verified but wrong</th><th class="num">Drafts rejected</th><th class="num">Median time</th><th class="num">Tokens</th><th class="num">Cost</th></tr>
+    ${results.map(x => `<tr><td>${esc(x.company)}</td><td><code>${esc(short(x.model))}</code></td><td class="num"><b>${x.rows.filter(y => y.passed).length}/${x.cases}</b></td><td class="num">${x.verified_but_wrong}</td><td class="num">${x.needed_repair}</td><td class="num">${(x.median_ms / 1000).toFixed(1)} s</td><td class="num">${n0(x.tokens)}</td><td class="num">${usd(x.cost_usd)}</td></tr>`).join('')}</table>
+    <h3>Latest run, case by case</h3>
+    <table><tr><th>Test</th><th>Question</th><th class="num">Truth</th><th class="num">Agents</th><th>Result</th></tr>${r.rows.map(x => `<tr><td>${kindLabel[x.kind]}</td><td>${esc(x.question)}</td><td class="num">${x.truth == null ? '' : fmt(x.truth, x.pct)}</td><td class="num">${x.abstained ? 'declined' : x.got == null ? (x.verified ? 'quoted' : '') : fmt(x.got, x.pct)}</td><td><span class="tag ${x.passed ? 'ok' : 'no'}">${x.passed ? 'pass' : 'fail'}</span></td></tr>`).join('')}</table>`;
 }
 async function runEval(target, btn) {
-  btn.disabled = true; const note = document.createElement('p'); note.className = 'muted'; note.textContent = 'Running…'; $('evout').prepend(note);
+  btn.disabled = true; const note = document.createElement('p'); note.className = 'soft small'; note.textContent = 'Running about a dozen questions. This takes 10 to 20 seconds.'; $('evout').prepend(note);
   try { results.push(await post('/api/evals/' + encodeURIComponent(target) + '?model=' + encodeURIComponent($('model').value))); renderEvals(); }
-  catch (err) { note.className = 'err'; note.textContent = err.message; }
+  catch (err) { note.className = 'err small'; note.textContent = err.message; }
   btn.disabled = false;
 }
 $('ev').onclick = () => runEval($('ticker').value.trim(), $('ev'));
