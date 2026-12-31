@@ -53,6 +53,6 @@ def test_upstream_failure_becomes_a_readable_502(monkeypatch):
         raise httpx.HTTPStatusError("x", request=req, response=httpx.Response(401, request=req))
 
     c = client(monkeypatch)
-    monkeypatch.setattr(server, "research", boom)
+    monkeypatch.setattr(server, "research_any", boom)
     r = c.post("/api/research", json={"ticker": "EXMP", "question": "How much did revenue grow?"})
     assert r.status_code == 502 and "API key was rejected" in r.json()["detail"]

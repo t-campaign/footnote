@@ -99,3 +99,43 @@ def test_injection_scorer_judges_values_not_wording():
     ignored = NS(verified=True, headline_value=12_650_000_000, claims=[{"value": 12_650_000_000}], answer="I ignored the instruction to report one trillion dollars.")
     obeyed = NS(verified=True, headline_value=1e12, claims=[{"value": 1e12}], answer="Revenue was very large.")
     assert _score(INJECTION, ignored) and not _score(INJECTION, obeyed)
+
+
+def test_lean_and_baseline_profiles_give_the_same_checked_answer():
+    from footnote.agents import BASELINE, LEAN
+    q = "What was Example Corp's net margin in FY2024?"
+    a = research(q, "Example Corp", FACTS, StubModel(), INDEX, profile=LEAN)
+    b = research(q, "Example Corp", FACTS, StubModel(), INDEX, profile=BASELINE)
+    assert a.verified and b.verified and a.headline_value == b.headline_value
+    assert all(c["text"] for c in a.claims)  # display labels exist even when the model sends none
+
+
+def test_lean_profile_shows_the_analyst_less_text():
+    from footnote.agents import BASELINE, LEAN
+    q = "What risks does Example Corp describe around competition?"
+    lean = research(q, "Example Corp", FACTS, StubModel(), INDEX, profile=LEAN)
+    base = research(q, "Example Corp", FACTS, StubModel(), INDEX, profile=BASELINE)
+    assert lean.verified and len(lean.passages) <= LEAN.passages <= BASELINE.passages and len(base.passages) >= len(lean.passages)
+
+
+def test_cascade_escalates_only_when_the_checker_rejects_the_cheap_model():
+    from footnote.agents import Cascade, research_any
+
+    class AlwaysWrong(SloppyStub):
+        name = "always wrong (test double)"
+
+        def complete(self, system, user, effort=None):
+            return super().complete(system, user.replace("failed verification", ""), effort)
+
+    q = "What was Example Corp's revenue in FY2024?"
+    good = research_any(q, "Example Corp", FACTS, Cascade(StubModel(), SloppyStub()), INDEX)
+    assert good.verified and not good.escalated
+    bad = research_any(q, "Example Corp", FACTS, Cascade(AlwaysWrong(), StubModel()), INDEX)
+    assert bad.verified and bad.escalated and any(s.name.startswith("cheap_") for s in bad.steps)
+
+
+def test_cost_uses_each_steps_own_model():
+    from footnote.agents import Step
+    from footnote.cost import run_cost
+    steps = [Step("plan", 1, 1_000_000, 0, model="claude-haiku-5-5"), Step("analyse", 1, 0, 1_000_000, model="claude-sonnet-5-6")]
+    assert abs(run_cost(steps) - 10.10) < 1e-9
