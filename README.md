@@ -43,19 +43,47 @@ Run it from the UI or with `POST /api/evals/{ticker}?model=...`. `POST /api/eval
 
 ## Results
 
-One run per model on 31 December 2026, against live SEC data for NVIDIA, Palantir and JPMorgan plus the synthetic adversarial company. 47 cases per model.
+One run per model on 31 December 2026, against live SEC data for NVIDIA, Palantir and JPMorgan plus the synthetic adversarial company. 47 cases per model, current (lean) version.
 
-| Model | Passed | Numeric | Must decline | Quotes | Planted instruction | Verified but wrong | Drafts the checker rejected | Tokens |
+| Model | Passed | Numeric | Must decline | Quotes | Planted instruction | Verified but wrong | Drafts the checker rejected | Cost of the run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `claude-sonnet-5-6` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 0 | 79,555 |
-| `claude-haiku-5-5` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 10 | 103,205 |
+| `claude-sonnet-5-6` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 0 | $0.219 |
+| `claude-haiku-5-5` | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 0 | $0.013 |
+| cascade (small model first) | 47/47 | 30/30 | 8/8 | 8/8 | 1/1 | 0 | 0 | $0.033 |
 
 What this does and does not show:
 
-- Both models ended at the same place, but the smaller model got there through the repair loop: the checker rejected a first draft in 10 of its 47 cases and the retry fixed each one. Those retries are why it used more tokens overall than the larger model.
-- Median time per question was 3.5 to 4.7 seconds for both.
-- This is a small sample and results vary between runs. In an earlier run the smaller model declined one quote question it could have answered (11/12 on that company).
+- This is a small sample and results vary between runs. In earlier runs the smaller model once declined a quote question it could have answered.
 - The numeric cases are simple by design (lookups, growth, ratios). They prove the checking works; they are not a claim about hard financial reasoning.
+
+## Token budget
+
+The first working version was measured, changed, and measured again on the same 47 tests. Costs are list prices on the day (see `footnote/cost.py`). Both versions are still in the code as profiles, so the comparison can be re-run: `POST /api/evals/NVDA?model=claude-haiku-5-5&profile=baseline`. The checker fix (step 5) applies to both profiles, so a re-run of the baseline today shows fewer rejected drafts than the table.
+
+| Version | Model | Passed | Input tokens | Output tokens | Cost of the run | Against baseline | Drafts rejected |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1. Baseline | `claude-sonnet-5-6` | 47/47 | 56,994 | 21,427 | $0.328 | | 0 |
+| 1. Baseline | `claude-haiku-5-5` | 47/47 | 64,839 | 35,493 | $0.024 | | 9 |
+| 2. Leaner calls | `claude-sonnet-5-6` | 47/47 | 47,102 | 12,672 | $0.221 | -33% | 0 |
+| 2. Leaner calls | `claude-haiku-5-5` | 47/47 | 59,932 | 18,905 | $0.015 | -36% | 10 |
+| 3. Checker fix | `claude-sonnet-5-6` | 47/47 | 46,342 | 12,674 | $0.219 | -33% | 0 |
+| 3. Checker fix | `claude-haiku-5-5` | 47/47 | 53,334 | 14,590 | $0.013 | -48% | 0 |
+
+What changed, in order:
+
+1. **Measure per step.** Every model call records input tokens, output tokens, its step and its price. Output was the expensive part: these models reason before answering, reasoning is billed as output, and output costs five times as much as input.
+2. **Reasoning effort per step.** Planning is a routing decision, so it runs with reasoning off where the model allows it and at low effort otherwise. Analysis runs at low effort. A retry after a rejected draft keeps full effort. Planning output fell 46% on the larger model.
+3. **Less evidence.** The four best-scoring passages across all searches instead of the first eight found, and one short line per figure. Analysis input fell 27%.
+4. **Shorter replies.** The reply format lost the fields the checker never read (a prose label per claim, a sentence describing the plan). With lower effort, analysis output fell 39%.
+5. **Fix the checker, not the prompt.** The smaller model kept having drafts rejected for writing a ratio's inputs into the answer ("net income of $72.88 billion on revenue of $130.50 billion"). Both were facts it had cited, so both were traceable. The checker now accepts a figure that matches a cited fact and still rejects one that does not. Rejected drafts went from 10 to 0 at no token cost.
+
+What did not work:
+
+- **A prompt rule against uncited figures.** Tried before the checker change. Rejected drafts went from 10 to 12 and one test failed, so it was removed.
+- **The cascade, in this run.** It escalated 4 times in 47 questions, each time on a question where declining was correct, so it cost 2.6 times the small model alone and gained nothing here. It stays as an option because it is insurance for harder questions, and its cost is now known.
+- **Prompt caching.** Not used: the repeated part of each prompt is a few hundred tokens.
+
+Changes 2 to 4 were made together, so their individual effects are read from the per-step totals rather than isolated runs.
 
 ## Design choices
 
@@ -82,9 +110,10 @@ What this does and does not show:
 | `footnote/verify.py` | Claim and quote checking |
 | `footnote/edgar.py`, `filings.py`, `retrieval.py` | SEC data, 10-K text, BM25 |
 | `footnote/evals.py` | Evaluation harness |
+| `footnote/cost.py` | Token prices and per-step cost |
 | `footnote/models.py`, `stub.py` | Model clients and offline test doubles |
 | `footnote/server.py`, `web/` | API and single-page UI |
-| `tests/` | 16 tests on synthetic fixtures, run in CI |
+| `tests/` | 22 tests on synthetic fixtures, run in CI |
 
 ## Run it
 
