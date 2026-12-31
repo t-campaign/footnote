@@ -80,6 +80,7 @@ What changed, in order:
 What did not work:
 
 - **A prompt rule against uncited figures.** Tried before the checker change. Rejected drafts went from 10 to 12 and one test failed, so it was removed.
+- **Asking the model to round money in its prose.** The smaller model rounded $2.87 billion to $2.9 billion, outside the checker's 1% tolerance, and passed 42 of 47. Reverted; the page shortens amounts in display code instead.
 - **The cascade, in this run.** It escalated 4 times in 47 questions, each time on a question where declining was correct, so it cost 2.6 times the small model alone and gained nothing here. It stays as an option because it is insurance for harder questions, and its cost is now known.
 - **Prompt caching.** Not used: the repeated part of each prompt is a few hundred tokens.
 
