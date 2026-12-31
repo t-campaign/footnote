@@ -68,7 +68,7 @@ def run_evals(company: str, facts: dict[str, dict], model: Model, index: Index |
         run = research(case.question, company, facts, model, index)
         return {"kind": case.kind, "question": case.question, "truth": case.truth, "pct": case.pct, "got": run.headline_value,
                 "passed": _score(case, run), "verified": run.verified, "abstained": run.abstained, "repairs": run.repairs,
-                "ms": sum(s.ms for s in run.steps), "tokens": run.tokens}
+                "ms": sum(s.ms for s in run.steps), "tokens": run.tokens, "answer": run.answer[:400]}
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(one, cases))
